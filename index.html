@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#e8642c">
+<title>Pong</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: speels, arcade uit 1972, direct speelbaar
+   IDEA: een oude Pong-kast: oranje behuizing, donkere rand, groenig CRT-scherm
+   PICTURE: het speelveld zelf vult bijna het hele scherm; op de telefoon een grote schuifbaan
+   COLOUR and TYPE: kast-oranje, walnootbruin, fosforwit op zwartgroen; Press Start 2P + Inter
+   LAYOUT: smalle balk met titel en knoppen, daaronder het scherm zo groot mogelijk */
+:root{color-scheme:dark;--cab:#e8642c;--cab2:#c94d1c;--wood:#2b1308;--crt:#0c1310;--ph:#e9f7ef;--soft:#cfe3d7;--warm:#fbbf8f}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--wood);color:var(--ph);font:16px/1.5 Inter,system-ui,sans-serif;overflow:hidden;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+.cab,.ctl{height:100vh;height:100dvh;display:flex;flex-direction:column;gap:10px;padding:10px 12px 12px;
+  background:linear-gradient(180deg,var(--cab),var(--cab2))}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+h1{margin:0;font:24px/1 "Press Start 2P",monospace;color:var(--wood);text-shadow:0 2px 0 rgba(255,255,255,.25)}
+.btns{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tag{font-weight:600;font-size:14px;color:var(--wood);background:rgba(255,255,255,.28);padding:8px 12px;border-radius:999px}
+.btns button,.crow button{min-height:44px;padding:0 16px;border-radius:12px;border:2px solid var(--wood);background:#fbe3c8;
+  color:var(--wood);font:600 15px Inter,system-ui,sans-serif;cursor:pointer}
+.btns button:disabled{opacity:.45;cursor:default}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.stage{flex:1;min-height:0;display:grid;place-items:center;background:var(--wood);border-radius:22px;
+  padding:clamp(8px,1.6vw,18px);box-shadow:inset 0 4px 14px rgba(0,0,0,.65)}
+.screen{position:relative;border-radius:14px;overflow:hidden;background:var(--crt);width:100%;height:100%}
+.screen::after,.track::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:1;
+  background:repeating-linear-gradient(to bottom,rgba(255,255,255,.035) 0 1px,transparent 1px 3px);
+  box-shadow:inset 0 0 90px rgba(0,0,0,.75)}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.ov{position:absolute;inset:0;z-index:2;display:grid;place-items:center;padding:16px;text-align:center;background:rgba(8,12,10,.78);overflow:auto}
+.card{max-width:560px}
+.card h2{margin:0 0 16px;font:20px/1.5 "Press Start 2P",monospace;color:var(--ph)}
+.lv{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.lv button{min-height:52px;padding:0 22px;border-radius:14px;border:0;background:var(--cab);color:#fff;
+  font:700 17px Inter,system-ui,sans-serif;cursor:pointer;box-shadow:0 4px 0 #8f3511}
+.lv button:active{transform:translateY(2px);box-shadow:0 2px 0 #8f3511}
+.lv button.ghost{background:transparent;border:2px solid var(--ph);box-shadow:none}
+.lv button.pick{outline:3px solid #fbe3c8;outline-offset:3px}
+.lv.sm button{min-height:44px;padding:0 16px;font-size:15px}
+.seg{display:inline-flex;gap:4px;padding:4px;margin:0 0 4px;border-radius:14px;background:rgba(255,255,255,.08)}
+.seg button{min-height:44px;padding:0 18px;border:0;border-radius:10px;background:transparent;color:var(--ph);
+  font:600 15px Inter,system-ui,sans-serif;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ph);color:var(--wood)}
+.sub{margin:14px 0 8px;font-size:15px;font-weight:600;color:var(--soft)}
+.hint{color:var(--soft);margin:16px 0 0;font-size:15px}
+.warn{color:var(--warm);margin:0 0 16px;font-size:15px}
+.rot{display:none;color:var(--warm);font-size:14px;margin:8px 0 0}
+.big{margin:0 0 20px;font:20px/1.5 "Press Start 2P",monospace;color:var(--warm)}
+.cd{margin:0;font:52px/1.2 "Press Start 2P",monospace;color:var(--warm)}
+.qrs{display:flex;gap:clamp(14px,4vw,40px);justify-content:center;flex-wrap:wrap;margin:0 0 14px}
+.qr .code{width:clamp(120px,24vh,200px);aspect-ratio:1;margin:0 auto;border-radius:10px;overflow:hidden;background:#fff}
+.qr .code svg{display:block;width:100%;height:100%}
+.qn{margin:8px 0 0;font-weight:700}
+.qs{margin:0;font-size:14px;color:var(--soft)}
+.qs.ok{color:#9be3b5}
+/* telefoon-controller */
+.ctop{display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--wood);font:16px/1.4 "Press Start 2P",monospace}
+.track{flex:1;min-height:0;position:relative;overflow:hidden;background:var(--crt);border:12px solid var(--wood);border-radius:22px;touch-action:none}
+.knob{position:absolute;left:50%;top:50%;width:34%;height:17%;transform:translate(-50%,-50%);border-radius:10px;
+  background:var(--ph);box-shadow:0 0 26px rgba(200,255,225,.75)}
+.cmsg{position:absolute;left:0;right:0;bottom:18px;z-index:2;margin:0;padding:0 16px;text-align:center;color:var(--soft);font-size:16px;pointer-events:none}
+.crow{display:flex;gap:10px}.crow button{flex:1;min-height:52px;font-size:16px}
+@media (orientation:portrait){.rot{display:block}}
+@media (max-height:520px){h1{font-size:16px}.card h2{font-size:16px;margin-bottom:10px}.hint{margin-top:10px}.sub{margin:8px 0 6px}}
+@media (prefers-reduced-motion:reduce){.lv button:active{transform:none}}
+</style>
+</head>
+<body>
+<div class="cab" id="cab">
+  <header class="top">
+    <h1>PONG</h1>
+    <div class="btns">
+      <span class="tag" id="lvl">Normaal</span>
+      <button id="snd" type="button" aria-pressed="true">Geluid: aan</button>
+      <button id="pz" type="button">Pauze</button>
+    </div>
+  </header>
+  <div class="stage" id="stage">
+    <div class="screen" id="screen">
+      <canvas id="cv" aria-label="Speelveld"></canvas>
+      <div class="ov" id="ov"></div>
+    </div>
+  </div>
+</div>
+
+<div class="ctl" id="ctl" hidden>
+  <header class="ctop"><span id="cWho">SPELER 1</span><span id="cSc">0 – 0</span></header>
+  <div class="track" id="track"><div class="knob" id="knob"></div><p class="cmsg" id="cMsg">Verbinden…</p></div>
+  <div class="crow"><button id="cPause" type="button">Pauze</button><button id="cAgain" type="button" hidden>Nog een keer</button></div>
+</div>
+
+<script defer src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded',()=>{
+const $=id=>document.getElementById(id);
+const clamp=(v,a,z)=>Math.max(a,Math.min(z,v));
+const PRE='lmi-pong-';
+const Q=new URLSearchParams(location.search);
+const JOIN=(Q.get('join')||'').replace(/[^A-Za-z0-9]/g,'').slice(0,12).toUpperCase();
+if(JOIN)controller();else game();
+
+/* =================== TELEFOON: CONTROLLER =================== */
+function controller(){
+  $('cab').hidden=true;$('ctl').hidden=false;document.title='Pong-controller';
+  const P=Q.get('p')==='2'?2:1;
+  $('cWho').textContent='SPELER '+P;
+  const track=$('track'),knob=$('knob');
+  let peer=null,conn=null,v=.5,sent=-1,state='connecting',wl=null;
+  const msg=t=>{$('cMsg').textContent=t};
+
+  function fail(t){state='lost';msg(t+' Tik hier om opnieuw te verbinden.')}
+  function connect(){
+    if(!window.Peer){msg('De verbinding kon niet laden. Controleer je internet en ververs de pagina.');state='lost';return}
+    state='connecting';msg('Verbinden…');
+    try{if(peer)peer.destroy()}catch(e){}
+    peer=new Peer({debug:0});
+    peer.on('open',()=>{
+      conn=peer.connect(PRE+JOIN,{metadata:{p:P},serialization:'json',reliable:true});
+      const to=setTimeout(()=>{if(!conn.open)fail('Het spelscherm reageert niet. Staat het spel nog open?')},12000);
+      conn.on('open',()=>{clearTimeout(to);state='lobby';sent=-1;msg('Verbonden! Wacht tot het spel begint.')});
+      conn.on('data',onData);
+      conn.on('close',()=>fail('Verbinding verbroken.'));
+      conn.on('error',()=>fail('Verbinding verbroken.'));
+    });
+    peer.on('error',e=>fail(e&&e.type==='peer-unavailable'?'Spel niet gevonden. Scan de QR-code opnieuw.':'Er ging iets mis met de verbinding.'));
+  }
+  function onData(d){
+    if(!d||typeof d!=='object')return;
+    if(d.t==='hit'){try{navigator.vibrate&&navigator.vibrate(25)}catch(e){}return}
+    if(d.t!=='state')return;
+    state=String(d.s);
+    if(Array.isArray(d.sc)){const a=P===1?d.sc[0]:d.sc[1],b=P===1?d.sc[1]:d.sc[0];$('cSc').textContent=Number(a)+' – '+Number(b)}
+    $('cAgain').hidden=state!=='over';
+    $('cPause').textContent=state==='pause'?'Verder':'Pauze';
+    const won=(P===1&&d.win==='p')||(P===2&&d.win==='c');
+    msg({lobby:'Verbonden! Wacht tot het spel begint.',menu:'Verbonden! Wacht tot het spel begint.',count:'Daar gaan we…',
+      play:'Sleep omhoog en omlaag.',pause:'Pauze.',over:(won?'Gewonnen!':'Verloren.')+' Nog een potje?'}[state]||'');
+  }
+  function send(m){if(conn&&conn.open)try{conn.send(m)}catch(e){}}
+  async function awake(){try{if('wakeLock' in navigator&&!wl){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}}catch(e){}}
+  function move(e){
+    const r=track.getBoundingClientRect();
+    v=clamp((e.clientY-r.top)/r.height,0,1);
+    knob.style.top=(8.5+v*83)+'%';
+  }
+  track.addEventListener('pointerdown',e=>{
+    e.preventDefault();awake();
+    if(state==='lost'){connect();return}
+    try{track.setPointerCapture(e.pointerId)}catch(x){}
+    move(e);
+  });
+  track.addEventListener('pointermove',e=>{if(e.buttons||e.pressure>0||e.pointerType==='touch')move(e)});
+  $('cPause').addEventListener('click',()=>send({t:'pause'}));
+  $('cAgain').addEventListener('click',()=>send({t:'again'}));
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)awake()});
+  setInterval(()=>send({t:'hb'}),1000);
+  (function tick(){
+    if(conn&&conn.open&&Math.abs(v-sent)>.002){send({t:'y',v:Math.round(v*1000)/1000});sent=v}
+    requestAnimationFrame(tick);
+  })();
+  connect();
+}
+
+/* =================== SCHERM: HET SPEL =================== */
+function game(){
+const W=1000,H=600,PW=16,PH=104,BS=14,WIN=7,PX=34,RX=W-PX-PW,MAXSP=1150;
+const LV={
+  easy:{n:'Makkelijk',ai:330,re:.22,err:55,pr:false,ball:440},
+  normal:{n:'Normaal',ai:470,re:.12,err:28,pr:true,ball:520},
+  hard:{n:'Moeilijk',ai:650,re:.05,err:10,pr:true,ball:600}
+};
+const cv=$('cv'),ctx=cv.getContext('2d'),scr=$('screen'),stage=$('stage'),ov=$('ov');
+const ptr=new Map(),keys={u:false,d:false,u2:false,d2:false};
+const NAMES={cpu:['JIJ','COMPUTER'],duo:['SPELER 1','SPELER 2']};
+let mode='cpu',ctrl='touch';
+let st='menu',lv='normal',sc={p:0,c:0},py=H/2,pt=H/2,cy=H/2,ct=H/2,aiT=0,aiErr=0;
+let b={x:W/2,y:H/2,vx:0,vy:0,sp:500},wait=0,trail=[],flash=0,scale=1,dpr=1,last=0,mute=false;
+/* netwerk */
+const players={1:null,2:null},seen={1:0,2:0};
+let peer=null,room='',peerReady=false,netErr=null,lost=false,started=false,cdT=null;
+try{mute=localStorage.getItem('pong-mute')==='1';ctrl=localStorage.getItem('pong-ctrl')==='phone'?'phone':'touch'}catch(e){}
+
+/* ---------- geluid ---------- */
+let ac=null;
+function unlock(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){}}
+function beep(f,d,type,vol){
+  if(mute||!ac)return;
+  try{const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;
+    o.type=type||'square';o.frequency.value=f;g.gain.setValueAtTime(vol||.06,t);
+    g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+d)}catch(e){}
+}
+function setSnd(){$('snd').textContent='Geluid: '+(mute?'uit':'aan');$('snd').setAttribute('aria-pressed',String(!mute))}
+
+/* ---------- verbinding met telefoons ---------- */
+function code6(){const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789',r=crypto.getRandomValues(new Uint32Array(6));let s='';for(const x of r)s+=A[x%A.length];return s}
+const needed=()=>mode==='duo'?[1,2]:[1];
+const isIn=n=>!!(players[n]&&players[n].open);
+const allIn=()=>needed().every(isIn);
+function send(n,m){if(isIn(n))try{players[n].send(m)}catch(e){}}
+function pushState(win){const m={t:'state',s:st,sc:[sc.p,sc.c],win:win||null};send(1,m);send(2,m)}
+function ensurePeer(){
+  if(peer&&!peer.destroyed)return;
+  if(!window.Peer){netErr='nolib';return}
+  room=code6();peerReady=false;netErr=null;
+  peer=new Peer(PRE+room,{debug:0});
+  peer.on('open',()=>{peerReady=true;netErr=null;if(st==='lobby'||lost)renderLobby()});
+  peer.on('connection',c=>{
+    const n=c.metadata&&c.metadata.p===2?2:1;
+    c.on('open',()=>{
+      const old=players[n];players[n]=c;seen[n]=performance.now();
+      if(old&&old!==c)try{old.close()}catch(e){}
+      pushState();onPlayers();
+    });
+    c.on('data',d=>{if(players[n]===c)seen[n]=performance.now();onNet(n,d)});
+    c.on('close',()=>{if(players[n]===c){players[n]=null;onLeave(n)}});
+    c.on('error',()=>{});
+  });
+  peer.on('disconnected',()=>{try{if(!peer.destroyed)peer.reconnect()}catch(e){}});
+  peer.on('error',e=>{
+    if(e.type==='unavailable-id'){try{peer.destroy()}catch(x){}peer=null;ensurePeer();return}
+    if(e.type==='peer-unavailable')return;
+    netErr=e.type||'fout';if(st==='lobby'||lost)renderLobby();
+  });
+}
+/* Telefoons sturen elke seconde een teken van leven. Blijft dat 5 seconden weg, dan geldt de speler als vertrokken. */
+setInterval(()=>{
+  for(const n of [1,2]){
+    if(isIn(n)&&performance.now()-seen[n]>5000){const c=players[n];players[n]=null;try{c.close()}catch(e){}onLeave(n)}
+  }
+},1000);
+function onNet(n,d){
+  if(!d||typeof d!=='object')return;
+  if(d.t==='y'){
+    const y=PH/2+clamp(Number(d.v)||0,0,1)*(H-PH);
+    if(n===1)pt=y;else if(mode==='duo')ct=y;
+  }else if(d.t==='pause'){st==='play'?pause():resume()}
+  else if(d.t==='again'&&st==='over'){unlock();startPhone(mode)}
+}
+function onPlayers(){
+  if(ctrl!=='phone')return;
+  if(st==='lobby'||lost){renderLobby();if(allIn())countdown()}
+}
+function onLeave(n){
+  if(ctrl!=='phone'||!needed().includes(n))return;
+  if(st==='play'||st==='pause'||st==='count'){
+    if(cdT){clearInterval(cdT);cdT=null}
+    st=started?'pause':'lobby';lost=started;renderLobby();pushState();
+  }else if(st==='lobby')renderLobby();
+}
+function startPhone(m){
+  mode=m;ctrl='phone';sc={p:0,c:0};started=false;lost=false;st='lobby';
+  setTag();ensurePeer();renderLobby();pushState();
+  if(allIn())countdown();
+}
+function countdown(){
+  if(cdT)return;
+  let n=3;st='count';pushState();
+  show('<h2>Iedereen is er!</h2><p class="cd" id="cdn">3</p>');
+  cdT=setInterval(()=>{
+    if(!allIn()){clearInterval(cdT);cdT=null;st=started?'pause':'lobby';lost=started;renderLobby();pushState();return}
+    n--;
+    if(n>0){const el=$('cdn');if(el)el.textContent=String(n);return}
+    clearInterval(cdT);cdT=null;lost=false;
+    if(!started){started=true;newGame(lv,mode,true)}
+    else{st='play';ov.hidden=true;last=performance.now();setPz()}
+    pushState();
+  },1000);
+}
+function qrSvg(url){
+  if(!window.qrcode)return '<p class="warn">QR-code kon niet laden.</p>';
+  const q=window.qrcode(0,'M');q.addData(url);q.make();
+  return q.createSvgTag({cellSize:4,margin:8,scalable:true});
+}
+function renderLobby(){
+  const online=location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1';
+  let h='<h2>'+(lost?'Speler kwijt':'Scan met je telefoon')+'</h2>';
+  if(!online){
+    h+='<p class="warn">Telefoonbediening werkt alleen als het spel online staat. Open het spel via de link van GitHub.</p>';
+  }else if(!window.Peer||netErr==='nolib'){
+    h+='<p class="warn">De verbinding kon niet laden. Controleer je internet en ververs de pagina.</p>';
+  }else if(netErr){
+    h+='<p class="warn">De koppeldienst reageert niet. Probeer het zo opnieuw.</p><div class="lv sm"><button type="button" data-a="retry">Opnieuw proberen</button></div>';
+  }else if(!peerReady){
+    h+='<p class="hint">Even verbinden…</p>';
+  }else{
+    const base=location.origin+location.pathname;
+    h+='<div class="qrs">'+needed().map(n=>{
+      const label=mode==='duo'?'Speler '+n+(n===1?' · links':' · rechts'):'Jouw batje · links';
+      return '<div class="qr" data-url="'+base+'?join='+room+'&amp;p='+n+'"><div class="code">'+qrSvg(base+'?join='+room+'&p='+n)+'</div><p class="qn">'+label+'</p>'+
+        '<p class="qs'+(isIn(n)?' ok':'')+'">'+(isIn(n)?'Verbonden':'Wacht op scan…')+'</p></div>';
+    }).join('')+'</div>';
+  }
+  if(mode==='cpu'&&!started){
+    h+='<div class="lv sm">'+Object.keys(LV).map(k=>'<button type="button" data-a="plv" data-l="'+k+'"'+(k===lv?' class="pick"':'')+'>'+LV[k].n+'</button>').join('')+'</div>';
+  }
+  h+='<div class="lv sm" style="margin-top:12px"><button type="button" class="ghost" data-a="menu">Terug</button></div>';
+  show(h);
+}
+
+/* ---------- schermen ---------- */
+function show(html){ov.innerHTML='<div class="card">'+html+'</div>';ov.hidden=false;setPz()}
+function setPz(){$('pz').textContent=st==='pause'?'Verder':'Pauze';$('pz').disabled=!(st==='play'||st==='pause')}
+function setTag(){$('lvl').textContent=(mode==='duo'?'Twee spelers':LV[lv].n)+(ctrl==='phone'?' · telefoon':'')}
+function showMenu(){
+  st='menu';lost=false;if(cdT){clearInterval(cdT);cdT=null}
+  const ph=ctrl==='phone';
+  show('<h2>Kies je tegenstander</h2>'+
+    '<div class="seg" role="group" aria-label="Bediening">'+
+      '<button type="button" data-a="ctrl" data-c="touch" aria-pressed="'+!ph+'">Aanraken</button>'+
+      '<button type="button" data-a="ctrl" data-c="phone" aria-pressed="'+ph+'">Telefoon</button></div>'+
+    '<p class="sub">Tegen de computer</p><div class="lv">'+
+    Object.keys(LV).map(k=>'<button type="button" data-a="lv" data-l="'+k+'"'+(mode==='cpu'&&k===lv?' class="pick"':'')+'>'+LV[k].n+'</button>').join('')+
+    '</div><p class="sub">Tegen elkaar</p><div class="lv"><button type="button" data-a="duo"'+(mode==='duo'?' class="pick"':'')+'>Twee spelers</button></div>'+
+    '<p class="hint">'+(ph?'Je scant straks een QR-code en gebruikt je telefoon als batje.':'Sleep met je vinger aan jouw kant van het scherm. Je batje volgt je vinger.')+
+    ' Wie het eerst '+WIN+' punten heeft, wint.</p>'+
+    '<p class="rot">Draai je tablet een kwartslag voor een groter speelveld.</p>');
+  pushState();
+}
+function showPause(){
+  show('<h2>Pauze</h2><p class="big">'+sc.p+' – '+sc.c+'</p><div class="lv"><button type="button" data-a="resume">Verder spelen</button><button type="button" class="ghost" data-a="menu">Stoppen</button></div>');
+}
+function showOver(who){
+  const t=mode==='duo'?(who==='p'?'Speler 1 wint!':'Speler 2 wint!'):(who==='p'?'Gewonnen!':'De computer wint');
+  show('<h2>'+t+'</h2><p class="big">'+sc.p+' – '+sc.c+'</p><div class="lv"><button type="button" data-a="again">Nog een keer</button><button type="button" class="ghost" data-a="menu">Ander niveau</button></div>');
+}
+
+/* ---------- spelregels ---------- */
+function serve(dir){
+  const a=(Math.random()*2-1)*.45;
+  b.x=W/2;b.y=H/2;b.sp=LV[mode==='duo'?'normal':lv].ball;b.vx=dir*b.sp*Math.cos(a);b.vy=b.sp*Math.sin(a);
+  wait=.9;trail=[];aiErr=(Math.random()*2-1)*LV[lv].err;
+}
+function newGame(l,m,phone){
+  mode=m||'cpu';if(l)lv=l;if(!phone)ctrl='touch';
+  sc={p:0,c:0};py=pt=cy=ct=H/2;ptr.clear();setTag();
+  serve(Math.random()<.5?-1:1);
+  st='play';ov.hidden=true;setPz();last=performance.now();
+}
+function pause(){if(st==='play'){st='pause';showPause();pushState()}}
+function resume(){
+  if(st!=='pause')return;
+  if(ctrl==='phone'&&!allIn()){lost=true;renderLobby();return}
+  st='play';ov.hidden=true;last=performance.now();setPz();pushState();
+}
+
+function aiTarget(){
+  const L=LV[lv];
+  if(b.vx<=0||wait>0)return H/2+(b.y-H/2)*.25;
+  if(!L.pr)return b.y;
+  const t=(RX-BS/2-b.x)/b.vx,top=BS/2,span=H-BS;
+  const y=b.y+b.vy*t-top,m=((y%(2*span))+2*span)%(2*span);
+  return top+(m>span?2*span-m:m);
+}
+function hit(dir,paddleY){
+  const rel=clamp((b.y-paddleY)/(PH/2),-1,1),a=rel*1.0;
+  b.sp=Math.min(MAXSP,b.sp+28);
+  b.vx=dir*b.sp*Math.cos(a);b.vy=b.sp*Math.sin(a);
+  beep(dir>0?520:440,.05);
+  if(ctrl==='phone')send(dir>0?1:2,{t:'hit'});
+  if(dir>0)aiErr=(Math.random()*2-1)*LV[lv].err;
+}
+function point(who){
+  sc[who]++;flash=.5;
+  beep(who==='p'?880:160,.25,'triangle',.08);
+  if(sc[who]>=WIN){st='over';showOver(who);pushState(who);return}
+  pushState();serve(who==='p'?1:-1);
+}
+function step(h){
+  b.x+=b.vx*h;b.y+=b.vy*h;
+  if(b.y<BS/2){b.y=BS/2;b.vy=Math.abs(b.vy);beep(220,.04)}
+  if(b.y>H-BS/2){b.y=H-BS/2;b.vy=-Math.abs(b.vy);beep(220,.04)}
+  if(b.vx<0&&b.x-BS/2<=PX+PW&&b.x+BS/2>=PX&&Math.abs(b.y-py)<=PH/2+BS/2){hit(1,py);b.x=PX+PW+BS/2}
+  if(b.vx>0&&b.x+BS/2>=RX&&b.x-BS/2<=RX+PW&&Math.abs(b.y-cy)<=PH/2+BS/2){hit(-1,cy);b.x=RX-BS/2}
+  if(b.x<-BS){point('c');return true}
+  if(b.x>W+BS){point('p');return true}
+  return false;
+}
+function update(dt){
+  const L=LV[lv];
+  if(keys.u)pt-=720*dt;
+  if(keys.d)pt+=720*dt;
+  pt=clamp(pt,PH/2,H-PH/2);
+  py+=(pt-py)*Math.min(1,dt*30);
+  if(mode==='duo'){
+    if(keys.u2)ct-=720*dt;
+    if(keys.d2)ct+=720*dt;
+    ct=clamp(ct,PH/2,H-PH/2);
+    cy+=(ct-cy)*Math.min(1,dt*30);
+  }else{
+    aiT-=dt;
+    if(aiT<=0){aiT=L.re;ct=aiTarget()+aiErr}
+    const d=ct-cy,m=L.ai*dt;
+    if(Math.abs(d)>3)cy+=Math.abs(d)<m?d:Math.sign(d)*m;
+  }
+  cy=clamp(cy,PH/2,H-PH/2);
+  if(wait>0){wait-=dt;return}
+  const n=Math.max(1,Math.ceil(b.sp*dt/6));
+  for(let i=0;i<n;i++){if(step(dt/n))return}
+  trail.push({x:b.x,y:b.y});if(trail.length>8)trail.shift();
+}
+
+/* ---------- tekenen ---------- */
+function draw(){
+  ctx.setTransform(scale*dpr,0,0,scale*dpr,0,0);
+  ctx.fillStyle='#0c1310';ctx.fillRect(0,0,W,H);
+  const g=ctx.createRadialGradient(W/2,H/2,40,W/2,H/2,W*.6);
+  g.addColorStop(0,'rgba(120,200,160,.07)');g.addColorStop(1,'rgba(0,0,0,0)');
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  ctx.fillStyle='rgba(233,247,239,.22)';
+  for(let y=10;y<H;y+=40)ctx.fillRect(W/2-3,y,6,22);
+  ctx.textAlign='center';
+  ctx.fillStyle=flash>0?'#ffffff':'rgba(233,247,239,.85)';
+  ctx.font='64px "Press Start 2P", monospace';
+  ctx.fillText(String(sc.p),W/2-130,104);ctx.fillText(String(sc.c),W/2+130,104);
+  ctx.fillStyle='rgba(233,247,239,.45)';ctx.font='14px "Press Start 2P", monospace';
+  ctx.fillText(NAMES[mode][0],W/2-130,136);ctx.fillText(NAMES[mode][1],W/2+130,136);
+  ctx.shadowColor='rgba(200,255,225,.9)';ctx.shadowBlur=16;ctx.fillStyle='#e9f7ef';
+  ctx.fillRect(PX,py-PH/2,PW,PH);ctx.fillRect(RX,cy-PH/2,PW,PH);
+  ctx.shadowBlur=0;
+  if(st==='play'||st==='pause'||st==='over'){
+    trail.forEach((p,i)=>{ctx.fillStyle='rgba(233,247,239,'+(i/trail.length*.25)+')';ctx.fillRect(p.x-BS/2,p.y-BS/2,BS,BS)});
+    const blink=wait>0&&Math.floor(wait*6)%2===0;
+    if(!blink){ctx.shadowBlur=18;ctx.fillStyle='#ffffff';ctx.fillRect(b.x-BS/2,b.y-BS/2,BS,BS);ctx.shadowBlur=0}
+  }
+}
+function loop(t){
+  const dt=last?Math.min(.033,(t-last)/1000):0;last=t;
+  if(st==='play')update(dt);
+  if(flash>0)flash-=dt;
+  draw();requestAnimationFrame(loop);
+}
+
+/* ---------- formaat ---------- */
+function fit(){
+  const cs=getComputedStyle(stage),r=stage.getBoundingClientRect();
+  const sw=r.width-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight);
+  const sh=r.height-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom);
+  let w=sw,h=w*H/W;if(h>sh){h=sh;w=h*W/H}
+  scr.style.width=w+'px';scr.style.height=h+'px';
+  dpr=Math.min(2,window.devicePixelRatio||1);
+  cv.width=Math.max(1,Math.round(w*dpr));cv.height=Math.max(1,Math.round(h*dpr));
+  scale=w/W;
+}
+const ro=new ResizeObserver(fit);ro.observe(stage);
+
+/* ---------- besturing op dit scherm ---------- */
+/* Elke vinger krijgt bij het neerzetten een kant (links/rechts) en houdt die tot hij loslaat. */
+function toY(e){const r=cv.getBoundingClientRect();return clamp((e.clientY-r.top)/r.height*H,PH/2,H-PH/2)}
+function sideOf(e){
+  if(mode!=='duo')return 'l';
+  const r=cv.getBoundingClientRect();return e.clientX-r.left<r.width/2?'l':'r';
+}
+function steer(side,y){if(side==='l')pt=y;else ct=y}
+cv.addEventListener('pointerdown',e=>{
+  e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(x){}
+  const s=sideOf(e);ptr.set(e.pointerId,s);steer(s,toY(e));
+});
+cv.addEventListener('pointermove',e=>{
+  if(ptr.has(e.pointerId))steer(ptr.get(e.pointerId),toY(e));
+  else if(e.pointerType==='mouse')steer(sideOf(e),toY(e));
+});
+['pointerup','pointercancel','lostpointercapture'].forEach(n=>cv.addEventListener(n,e=>ptr.delete(e.pointerId)));
+const KEYMAP={w:'u',W:'u',s:'d',S:'d'};
+function keyFor(k){
+  if(KEYMAP[k])return KEYMAP[k];
+  if(k==='ArrowUp')return mode==='duo'?'u2':'u';
+  if(k==='ArrowDown')return mode==='duo'?'d2':'d';
+  return null;
+}
+window.addEventListener('keydown',e=>{
+  const k=keyFor(e.key);
+  if(k){keys[k]=true;e.preventDefault()}
+  if(e.key==='p'||e.key==='P'||e.key==='Escape'){st==='play'?pause():resume()}
+});
+window.addEventListener('keyup',e=>{const k=keyFor(e.key);if(k)keys[k]=false});
+ov.addEventListener('click',e=>{
+  const btn=e.target.closest('button');if(!btn)return;
+  const a=btn.dataset.a;
+  if(a==='ctrl'){ctrl=btn.dataset.c==='phone'?'phone':'touch';try{localStorage.setItem('pong-ctrl',ctrl)}catch(x){}showMenu()}
+  else if(a==='lv'){unlock();lv=btn.dataset.l;ctrl==='phone'?startPhone('cpu'):newGame(lv,'cpu')}
+  else if(a==='duo'){unlock();ctrl==='phone'?startPhone('duo'):newGame(null,'duo')}
+  else if(a==='plv'){lv=btn.dataset.l;setTag();renderLobby()}
+  else if(a==='retry'){try{peer&&peer.destroy()}catch(x){}peer=null;netErr=null;ensurePeer();renderLobby()}
+  else if(a==='again'){unlock();ctrl==='phone'?startPhone(mode):newGame(lv,mode)}
+  else if(a==='resume')resume();
+  else if(a==='menu')showMenu();
+});
+$('pz').addEventListener('click',()=>{st==='play'?pause():resume()});
+$('snd').addEventListener('click',()=>{unlock();mute=!mute;setSnd();try{localStorage.setItem('pong-mute',mute?'1':'0')}catch(e){}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
+window.addEventListener('pagehide',()=>{try{peer&&peer.destroy()}catch(e){}});
+
+setSnd();fit();showMenu();requestAnimationFrame(loop);
+}
+});
+</script>
+</body>
+</html>
