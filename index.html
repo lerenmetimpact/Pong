@@ -46,6 +46,8 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
 .lv button:active{transform:translateY(2px);box-shadow:0 2px 0 #8f3511}
 .lv button.ghost{background:transparent;border:2px solid var(--ph);box-shadow:none}
 .lv button.pick{outline:3px solid #fbe3c8;outline-offset:3px}
+.btns a{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:12px;border:2px solid var(--wood);color:var(--wood);font:600 15px Inter,system-ui,sans-serif;text-decoration:none}
+.btns a:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .lv.sm button{min-height:44px;padding:0 16px;font-size:15px}
 .seg{display:inline-flex;gap:4px;padding:4px;margin:0 0 4px;border-radius:14px;background:rgba(255,255,255,.08)}
 .seg button{min-height:44px;padding:0 18px;border:0;border-radius:10px;background:transparent;color:var(--ph);
@@ -80,6 +82,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
   <header class="top">
     <h1>PONG</h1>
     <div class="btns">
+      <a href="../joho-gaming/" aria-label="Terug naar de hal">Naar de hal</a>
       <span class="tag" id="lvl">Normaal</span>
       <button id="snd" type="button" aria-pressed="true">Geluid: aan</button>
       <button id="pz" type="button">Pauze</button>
